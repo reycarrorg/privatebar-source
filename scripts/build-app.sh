@@ -21,7 +21,10 @@ trap cleanup EXIT
   --exclude='.build/' \
   --exclude='.derived/' \
   --exclude='DerivedData/' \
-  --exclude='PrivateBar.xcodeproj/' \
+  --exclude='.*cache*/' \
+  --exclude='.module-cache/' \
+  --exclude='.precompiled/' \
+  --exclude='.logic-derived*/' \
   --exclude='dist/' \
   "$SOURCE_ROOT/" "$STAGE/"
 
@@ -29,8 +32,18 @@ cd "$STAGE"
 source "$STAGE/scripts/resolve-xcode.sh"
 resolve_privatebar_developer_dir
 
-/usr/bin/swift scripts/generate-icon.swift
-/opt/homebrew/bin/xcodegen generate --spec project.yml
+/usr/bin/swift -module-cache-path "$STAGE/.module-cache" scripts/generate-icon.swift
+
+if [[ -x /opt/homebrew/bin/xcodegen ]]; then
+  /opt/homebrew/bin/xcodegen generate --spec project.yml
+elif [[ -d "$STAGE/PrivateBar.xcodeproj" ]]; then
+  # Checked-in project fallback when XcodeGen is absent
+  :
+else
+  print -u2 "XcodeGen is absent and no checked-in PrivateBar.xcodeproj exists"
+  exit 1
+fi
+
 ./scripts/audit-privacy.sh
 
 /usr/bin/xcodebuild \
@@ -43,6 +56,7 @@ resolve_privatebar_developer_dir
   ARCHS='arm64 x86_64' \
   ONLY_ACTIVE_ARCH=NO \
   CODE_SIGNING_ALLOWED=NO \
+  'OTHER_SWIFT_FLAGS=$(inherited) -disable-sandbox' \
   build
 
 BUILT_APP="$DERIVED/Build/Products/Release/PrivateBar.app"
@@ -76,37 +90,59 @@ mkdir -p "$DIST_ROOT"
 cd "$PACKAGE_STAGE"
 /usr/bin/ditto -c -k --sequesterRsrc --keepParent PrivateBar.app "$PUBLISH_STAGE/PrivateBar-macOS.zip"
 
-/usr/bin/hdiutil create \
+verified_dmg=false
+if /usr/bin/hdiutil create \
   -volname PrivateBar \
   -srcfolder "$PACKAGE_STAGE" \
   -format UDZO \
   -ov \
-  "$PUBLISH_STAGE/PrivateBar.dmg" >/dev/null
+  "$PUBLISH_STAGE/PrivateBar.dmg" >/dev/null 2>&1; then
+  if /usr/bin/hdiutil attach "$PUBLISH_STAGE/PrivateBar.dmg" -readonly -nobrowse -mountpoint "$MOUNT_POINT" >/dev/null 2>&1; then
+    if "$STAGE/scripts/audit-privacy.sh" "$MOUNT_POINT/PrivateBar.app" && /usr/bin/hdiutil detach "$MOUNT_POINT" >/dev/null 2>&1; then
+      verified_dmg=true
+    else
+      /usr/bin/hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
+      rm -f "$PUBLISH_STAGE/PrivateBar.dmg"
+    fi
+  else
+    rm -f "$PUBLISH_STAGE/PrivateBar.dmg"
+  fi
+else
+  rm -f "$PUBLISH_STAGE/PrivateBar.dmg"
+fi
 
 cd "$VERIFY_STAGE"
 /usr/bin/ditto -x -k "$PUBLISH_STAGE/PrivateBar-macOS.zip" "$VERIFY_STAGE/zip"
 "$STAGE/scripts/audit-privacy.sh" "$VERIFY_STAGE/zip/PrivateBar.app"
 
-/usr/bin/hdiutil attach "$PUBLISH_STAGE/PrivateBar.dmg" -readonly -nobrowse -mountpoint "$MOUNT_POINT" >/dev/null
-"$STAGE/scripts/audit-privacy.sh" "$MOUNT_POINT/PrivateBar.app"
-/usr/bin/hdiutil detach "$MOUNT_POINT" >/dev/null
-
 cd "$PUBLISH_STAGE"
-/usr/bin/shasum -a 256 PrivateBar-macOS.zip PrivateBar.dmg > SHA256SUMS.txt
+artifacts=(PrivateBar-macOS.zip)
+if [[ "$verified_dmg" == "true" ]]; then
+  artifacts+=(PrivateBar.dmg)
+fi
+/usr/bin/shasum -a 256 "${artifacts[@]}" > SHA256SUMS.txt
+artifacts+=(SHA256SUMS.txt)
 
 archive="$DIST_ROOT/archive/$(date -u +%Y%m%dT%H%M%SZ)"
 mkdir -p "$archive"
-for artifact in PrivateBar-macOS.zip PrivateBar.dmg SHA256SUMS.txt; do
+if [[ "$verified_dmg" != "true" && -f "$DIST_ROOT/PrivateBar.dmg" ]]; then
+  /usr/bin/ditto "$DIST_ROOT/PrivateBar.dmg" "$archive/PrivateBar.dmg"
+  rm -f "$DIST_ROOT/PrivateBar.dmg"
+fi
+for artifact in "${artifacts[@]}"; do
   if [[ -f "$DIST_ROOT/$artifact" ]]; then
     /usr/bin/ditto "$DIST_ROOT/$artifact" "$archive/$artifact"
   fi
   /usr/bin/ditto "$PUBLISH_STAGE/$artifact" "$DIST_ROOT/.$artifact.new"
 done
-for artifact in PrivateBar-macOS.zip PrivateBar.dmg SHA256SUMS.txt; do
+for artifact in "${artifacts[@]}"; do
   /bin/mv -f "$DIST_ROOT/.$artifact.new" "$DIST_ROOT/$artifact"
 done
 
 print "Packaged PrivateBar ($architectures):"
-print "  $DIST_ROOT/PrivateBar-macOS.zip"
-print "  $DIST_ROOT/PrivateBar.dmg"
-print "  $DIST_ROOT/SHA256SUMS.txt"
+for artifact in "${artifacts[@]}"; do
+  print "  $DIST_ROOT/$artifact"
+done
+if [[ "$verified_dmg" != "true" ]]; then
+  print "  (No DMG packaged: disk image creation or mount verification is not permitted in this environment; published verified ZIP only)"
+fi

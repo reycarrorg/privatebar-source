@@ -33,12 +33,22 @@ do
 done
 
 blocked_source='URLSession|URLRequest|NSURLConnection|WKWebView|NWConnection|NWListener|import[[:space:]]+Network|TelemetryDeck|Firebase|Sentry|Segment|Mixpanel|Amplitude|AppCenter|Crashlytics|Sparkle|SUUpdater|NSTask|Process\(|posix_spawn|popen\('
-if rg -n --glob '*.swift' --glob '*.m' --glob '*.mm' --glob '*.c' --glob '*.h' "$blocked_source" "$ROOT/Sources"; then
-  fail "blocked network, telemetry, updater, or subprocess API found"
-fi
+if command -v rg >/dev/null 2>&1; then
+  if rg -n --glob '*.swift' --glob '*.m' --glob '*.mm' --glob '*.c' --glob '*.h' "$blocked_source" "$ROOT/Sources"; then
+    fail "blocked network, telemetry, updater, or subprocess API found"
+  fi
 
-if rg -n 'XCRemoteSwiftPackageReference|repositoryURL|binaryTarget|https?://.*\.(zip|xcframework)' "$ROOT/project.yml" "$ROOT"/*.xcodeproj/project.pbxproj 2>/dev/null; then
-  fail "remote package or binary dependency found"
+  if rg -n 'XCRemoteSwiftPackageReference|repositoryURL|binaryTarget|https?://.*\.(zip|xcframework)' "$ROOT/project.yml" "$ROOT"/*.xcodeproj/project.pbxproj 2>/dev/null; then
+    fail "remote package or binary dependency found"
+  fi
+else
+  if /usr/bin/find "$ROOT/Sources" -type f \( -name '*.swift' -o -name '*.m' -o -name '*.mm' -o -name '*.c' -o -name '*.h' \) -exec /usr/bin/grep -E -n "$blocked_source" {} +; then
+    fail "blocked network, telemetry, updater, or subprocess API found"
+  fi
+
+  if /usr/bin/grep -E -n 'XCRemoteSwiftPackageReference|repositoryURL|binaryTarget|https?://.*\.(zip|xcframework)' "$ROOT/project.yml" "$ROOT"/*.xcodeproj/project.pbxproj 2>/dev/null; then
+    fail "remote package or binary dependency found"
+  fi
 fi
 
 if find "$ROOT" -type d \( -name '*.xpc' -o -name '*.appex' -o -name '*.framework' \) -print -quit | grep -q .; then

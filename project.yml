@@ -1,0 +1,87 @@
+name: PrivateBar
+options:
+  bundleIdPrefix: com.local
+  deploymentTarget:
+    macOS: "13.0"
+  createIntermediateGroups: true
+  developmentLanguage: en
+settings:
+  base:
+    SWIFT_VERSION: "5.0"
+    MACOSX_DEPLOYMENT_TARGET: "13.0"
+    ENABLE_HARDENED_RUNTIME: YES
+    CLANG_ANALYZER_LOCALIZABILITY_NONLOCALIZED: YES
+    DEAD_CODE_STRIPPING: YES
+targets:
+  PrivateBar:
+    type: application
+    platform: macOS
+    sources:
+      - path: Sources/App
+      - path: Resources/Assets.xcassets
+        buildPhase: resources
+      - path: Resources/PrivacyInfo.xcprivacy
+        buildPhase: resources
+      - path: LICENSE
+        buildPhase: resources
+      - path: THIRD_PARTY_NOTICES.md
+        buildPhase: resources
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: com.local.privatebar
+        PRODUCT_NAME: PrivateBar
+        INFOPLIST_FILE: Config/Info.plist
+        CODE_SIGN_ENTITLEMENTS: Config/PrivateBar.entitlements
+        CODE_SIGN_STYLE: Automatic
+        GENERATE_INFOPLIST_FILE: NO
+        ASSETCATALOG_COMPILER_APPICON_NAME: AppIcon
+        COMBINE_HIDPI_IMAGES: YES
+      configs:
+        Debug:
+          CODE_SIGN_IDENTITY: "-"
+        Release:
+          CODE_SIGN_IDENTITY: "-"
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: Carbon.framework
+      - sdk: ServiceManagement.framework
+  PrivateBarLogicTests:
+    type: bundle.unit-test
+    platform: macOS
+    sources:
+      - path: Tests/Logic/PrivateBarLogicTests.swift
+      - path: Tests/Logic/DependencyTests.swift
+      - path: Sources/App/CoreModels.swift
+      - path: Sources/App/AppNotifications.swift
+      - path: Sources/App/PreferenceDependencies.swift
+      - path: Sources/App/PreferencesStore.swift
+      - path: Sources/App/TimerDependencies.swift
+      - path: Sources/App/FocusTimerController.swift
+      - path: Sources/App/LocalTickerController.swift
+    dependencies:
+      - sdk: AppKit.framework
+      - sdk: Carbon.framework
+    settings:
+      base:
+        PRODUCT_BUNDLE_IDENTIFIER: dev.privatebarproject.logic-tests
+        GENERATE_INFOPLIST_FILE: YES
+        SKIP_INSTALL: YES
+        CODE_SIGNING_ALLOWED: NO
+schemes:
+  PrivateBar:
+    build:
+      targets:
+        PrivateBar: all
+    run:
+      config: Debug
+    archive:
+      config: Release
+  PrivateBarLogicTests:
+    build:
+      targets:
+        PrivateBarLogicTests: [test]
+    test:
+      config: Debug
+      gatherCoverageData: true
+      targets:
+        - name: PrivateBarLogicTests

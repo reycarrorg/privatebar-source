@@ -19,6 +19,10 @@ It is a native menu-bar application, not a Notification Center widget. The
 timer and quote modules appear as independent menu-bar items, so you can
 Command-drag them wherever they are most useful.
 
+## Development and review
+
+The [reproducible local macOS build proposal (PR #1)](https://github.com/reycarrorg/privatebar-source/pull/1) remains open. Its goal is to make Xcode/project selection and local packaging verification explicit. It is not an approved release or evidence that a fresh public-export executable passes native validation. Build this source locally and inspect the exact ZIP/DMG verification before relying on a candidate.
+
 ## Why this fork exists
 
 The original [Hidden Bar](https://github.com/dwarvesf/hidden) is already open

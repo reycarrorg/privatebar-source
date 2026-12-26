@@ -1,6 +1,10 @@
 #!/bin/zsh
 # Internal build step. Both directories must be on the same volume.
 set -euo pipefail
+if [[ $# -ne 3 || ( "$3" != true && "$3" != false ) ]]; then
+  echo "Expected dist, staging directory, and a true or false DMG flag." >&2
+  exit 1
+fi
 dist_dir="${1:A}"
 incoming="${2:A}"
 if [[ "${incoming:h}" != "$dist_dir" || "${incoming:t}" != .incoming.?????? ]]; then
@@ -17,6 +21,15 @@ fi
 for file in "${archives[@]}" "$manifest"; do
   [[ -s "$incoming/$file" && -f "$incoming/$file" && ! -L "$incoming/$file" ]] || exit 1
 done
+
+# Match build-app.sh byte for byte without opening paths supplied by the manifest.
+verify_manifest() {
+  (cd "$1" && /usr/bin/shasum -a 256 "${archives[@]}" | /usr/bin/cmp -s - "$manifest") || {
+    echo "Checksum manifest does not match the expected packages in $1." >&2
+    exit 1
+  }
+}
+verify_manifest "$incoming"
 
 previous=""
 published=()
@@ -59,7 +72,7 @@ for file in "${archives[@]}" "$manifest"; do
   published+=("$file")
   mv "$incoming/$file" "$dist_dir/$file"
 done
-(cd "$dist_dir" && shasum -a 256 -c "$manifest")
+verify_manifest "$dist_dir"
 complete=1
 # Keep the previous set together, including an older DMG on ZIP-only builds.
 if ! rmdir "$previous" 2>/dev/null; then

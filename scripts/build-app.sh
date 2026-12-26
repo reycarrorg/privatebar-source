@@ -136,7 +136,8 @@ INCOMING="$(mktemp -d "$DIST_ROOT/.incoming.XXXXXX")"
 for artifact in "${artifacts[@]}"; do
   /usr/bin/ditto "$PUBLISH_STAGE/$artifact" "$INCOMING/$artifact"
 done
-(cd "$INCOMING" && shasum -a 256 -c SHA256SUMS.txt)
+# The publisher checks the copied archives against this exact manifest.
+/usr/bin/cmp "$PUBLISH_STAGE/SHA256SUMS.txt" "$INCOMING/SHA256SUMS.txt"
 zsh "$STAGE/scripts/publish-package.zsh" "$DIST_ROOT" "$INCOMING" "$verified_dmg"
 
 print "Packaged PrivateBar ($architectures):"

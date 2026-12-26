@@ -21,6 +21,34 @@ check_previous() {
   [[ "$(<"$dist/$zip")" == old-zip && "$(<"$dist/$dmg")" == old-dmg ]]
   [[ "$(<"$dist/$manifest")" == old-sums && "$(<"$dist/PrivateBar.app/marker")" == legacy ]]
 }
+
+expect_rejection() {
+  if zsh "$publish" "$dist" "$stage" "$1"; then
+    echo "Unexpected publication: $2" >&2
+    exit 1
+  fi
+  check_previous
+  [[ ! -e "$dist/archive" && ! -e "$dist/.publish-lock" ]]
+}
+
+# A valid checksum for one file does not authenticate the whole release.
+(cd "$stage" && shasum -a 256 "$zip" > "$manifest")
+expect_rejection true "missing DMG"
+expect_rejection typo "unknown DMG mode"
+(cd "$stage" && shasum -a 256 "$dmg" "$zip" > "$manifest")
+expect_rejection true "reversed entries"
+(cd "$stage" && shasum -a 256 "$zip" "$zip" > "$manifest")
+expect_rejection false "duplicate entry"
+(cd "$stage" && shasum -a 256 "./$zip" > "$manifest")
+expect_rejection false "unexpected filename"
+(cd "$stage" && shasum -a 256 "$zip" "$dmg" > "$manifest")
+expect_rejection false "unexpected DMG"
+echo changed > "$stage/$dmg"
+expect_rejection true "stale DMG checksum"
+echo new-dmg > "$stage/$dmg"
+echo >> "$stage/$manifest"
+expect_rejection true "extra blank line"
+
 # A later move fails after the new ZIP reaches its destination.
 cat > "$root/bin/mv" <<'STUB'
 #!/bin/sh

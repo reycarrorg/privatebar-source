@@ -10,7 +10,11 @@ VERIFY_STAGE=$(mktemp -d /tmp/privatebar-verify.XXXXXX)
 MOUNT_POINT=$(mktemp -d /tmp/privatebar-mount.XXXXXX)
 PUBLISH_STAGE=$(mktemp -d /tmp/privatebar-publish.XXXXXX)
 
+INCOMING=""
 cleanup() {
+  if [[ -n "$INCOMING" ]]; then
+    rm -rf "$INCOMING"
+  fi
   /usr/bin/hdiutil detach "$MOUNT_POINT" -force >/dev/null 2>&1 || true
   rm -rf "$STAGE" "$DERIVED" "$PACKAGE_STAGE" "$VERIFY_STAGE" "$MOUNT_POINT" "$PUBLISH_STAGE"
 }
@@ -85,6 +89,10 @@ architectures=$(/usr/bin/lipo -archs "$PACKAGE_STAGE/PrivateBar.app/Contents/Mac
 /usr/bin/ditto LICENSE "$PACKAGE_STAGE/LICENSE"
 /usr/bin/ditto THIRD_PARTY_NOTICES.md "$PACKAGE_STAGE/THIRD_PARTY_NOTICES.md"
 
+if [[ -L "$DIST_ROOT" || -L "$DIST_ROOT/archive" ]]; then
+  print -u2 "Refusing a symlinked distribution or archive directory."
+  exit 1
+fi
 mkdir -p "$DIST_ROOT"
 
 cd "$PACKAGE_STAGE"
@@ -123,21 +131,13 @@ fi
 /usr/bin/shasum -a 256 "${artifacts[@]}" > SHA256SUMS.txt
 artifacts+=(SHA256SUMS.txt)
 
-archive="$DIST_ROOT/archive/$(date -u +%Y%m%dT%H%M%SZ)"
-mkdir -p "$archive"
-if [[ "$verified_dmg" != "true" && -f "$DIST_ROOT/PrivateBar.dmg" ]]; then
-  /usr/bin/ditto "$DIST_ROOT/PrivateBar.dmg" "$archive/PrivateBar.dmg"
-  rm -f "$DIST_ROOT/PrivateBar.dmg"
-fi
+# Keep the verified packages in place until all copies have arrived intact.
+INCOMING="$(mktemp -d "$DIST_ROOT/.incoming.XXXXXX")"
 for artifact in "${artifacts[@]}"; do
-  if [[ -f "$DIST_ROOT/$artifact" ]]; then
-    /usr/bin/ditto "$DIST_ROOT/$artifact" "$archive/$artifact"
-  fi
-  /usr/bin/ditto "$PUBLISH_STAGE/$artifact" "$DIST_ROOT/.$artifact.new"
+  /usr/bin/ditto "$PUBLISH_STAGE/$artifact" "$INCOMING/$artifact"
 done
-for artifact in "${artifacts[@]}"; do
-  /bin/mv -f "$DIST_ROOT/.$artifact.new" "$DIST_ROOT/$artifact"
-done
+(cd "$INCOMING" && shasum -a 256 -c SHA256SUMS.txt)
+zsh "$STAGE/scripts/publish-package.zsh" "$DIST_ROOT" "$INCOMING" "$verified_dmg"
 
 print "Packaged PrivateBar ($architectures):"
 for artifact in "${artifacts[@]}"; do

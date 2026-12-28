@@ -96,10 +96,12 @@ tested **Reveal Everything Safely**.
 - macOS 13 Ventura or later.
 - Xcode 15 or later to build; this project was validated with Xcode 27 beta and
   Swift 6.4.
-- XcodeGen 2.46 or later to regenerate the Xcode project.
+- XcodeGen 2.46 or later at `/opt/homebrew/bin/xcodegen`. Both validation and
+  packaging call this path directly.
+- ripgrep (`rg`) on your `PATH` for the privacy audit.
 
 There are no source packages to resolve and no network connection is required
-to build after Xcode/XcodeGen are installed.
+to build once these tools are installed.
 
 ## Build, test, and package
 

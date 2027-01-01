@@ -1,4 +1,19 @@
-# PrivateBar
+<div align="center">
+  <h1>PrivateBar</h1>
+  <p><strong>Tuck away menu bar icons and bring them back with a click.</strong></p>
+  <p>macOS 13+ · Public source preview · 1.1.0</p>
+  <p><a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#honest-platform-limit">Honest platform limit</a> · <a href="#requirements">Requirements</a> · <a href="#build-test-and-package">Build, test, and package</a></p>
+</div>
+
+## Quick start
+
+After [building locally](#build-test-and-package), follow the [placement guide](docs/MANUAL.md) before turning on automatic collapse.
+
+1. Hold **Command** and drag the arrow to the right of the separator. Move one nonessential icon to the left of the separator.
+2. Choose **Test Collapse**. The icon should disappear while the arrow stays within reach. Choose **Reveal Everything Safely** to bring it back.
+3. Select **Finish Setup** once the arrow stays visible. Keep the timer or Local Quotes to its right to leave them in view.
+
+If the bar is crowded or has a notch, test on the display you use most. Reopen PrivateBar to reach Settings if its controls disappear.
 
 ## Current status — public source preview
 
@@ -18,6 +33,10 @@ rotating Local Quotes display for values you enter yourself.
 It is a native menu-bar application, not a Notification Center widget. The
 timer and quote modules appear as independent menu-bar items, so you can
 Command-drag them wherever they are most useful.
+
+## Development and review
+
+The [reproducible local macOS build proposal (PR #1)](https://github.com/reycarrorg/privatebar-source/pull/1) remains open. Its goal is to make Xcode/project selection and local packaging verification explicit. It is not an approved release or evidence that a fresh public-export executable passes native validation. Build this source locally and inspect the exact ZIP/DMG verification before relying on a candidate.
 
 ## Why this fork exists
 

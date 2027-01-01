@@ -1,4 +1,19 @@
-# PrivateBar
+<div align="center">
+  <h1>PrivateBar</h1>
+  <p><strong>Tuck away menu bar icons and bring them back with a click.</strong></p>
+  <p>macOS 13+ · Public source preview · 1.1.0</p>
+  <p><a href="#quick-start">Quick start</a> · <a href="#features">Features</a> · <a href="#honest-platform-limit">Honest platform limit</a> · <a href="#requirements">Requirements</a> · <a href="#build-test-and-package">Build, test, and package</a></p>
+</div>
+
+## Quick start
+
+After [building locally](#build-test-and-package), follow the [placement guide](docs/MANUAL.md) before turning on automatic collapse.
+
+1. Hold **Command** and drag the arrow to the right of the separator. Move one nonessential icon to the left of the separator.
+2. Choose **Test Collapse**. The icon should disappear while the arrow stays within reach. Choose **Reveal Everything Safely** to bring it back.
+3. Select **Finish Setup** once the arrow stays visible. Keep the timer or Local Quotes to its right to leave them in view.
+
+If the bar is crowded or has a notch, test on the display you use most. Reopen PrivateBar to reach Settings if its controls disappear.
 
 ## Current status — public source preview
 
@@ -100,10 +115,12 @@ tested **Reveal Everything Safely**.
 - macOS 13 Ventura or later.
 - Xcode 15 or later to build; this project was validated with Xcode 27 beta and
   Swift 6.4.
-- XcodeGen 2.46 or later to regenerate the Xcode project.
+- XcodeGen 2.46 or later at `/opt/homebrew/bin/xcodegen`. Both validation and
+  packaging call this path directly.
+- ripgrep (`rg`) on your `PATH` for the privacy audit.
 
 There are no source packages to resolve and no network connection is required
-to build after Xcode/XcodeGen are installed.
+to build once these tools are installed.
 
 ## Build, test, and package
 
